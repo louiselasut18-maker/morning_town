@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Morning Town AR</title>
+  <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+  <script src="https://raw.githack.com/fcor/arjs-gestures/master/dist/gestures.js"></script>
+  <script>
+    // Component untuk otomatis memutar animasi dan ganti saat disentuh
+    AFRAME.registerComponent('model-gesture', {
+      init: function() {
+        this.mixer = null;
+        this.model = null;
+        this.actions = {};
+        this.animNames = [];
+        this.currentAnimIndex = 0;
+
+        this.el.addEventListener('model-loaded', () => {
+          this.model = this.el.getObject3D('mesh');
+          if (!this.model) return;
+
+          // Setup AnimationMixer
+          this.mixer = new THREE.AnimationMixer(this.model);
+          this.model.animations.forEach((clip, index) => {
+            const name = clip.name.toLowerCase();
+            this.actions[name] = this.mixer.clipAction(clip);
+            if (index === 0) {
+              // Play pertama saat load
+              this.actions[name].play();
+            }
+            this.animNames.push(name);
+          });
+        });
+
+        // Untuk ganti animasi saat disentuh
+        this.el.addEventListener('click', () => {
+          this.nextAnimation();
+        });
+      },
+      nextAnimation: function() {
+        if (!this.actions || this.animNames.length === 0) return;
+        // Stop current
+        const currentName = this.animNames[this.currentAnimIndex];
+        this.actions[currentName].stop();
+
+        // Ganti ke animasi berikutnya
+        this.currentAnimIndex = (this.currentAnimIndex + 1) % this.animNames.length;
+        const nextName = this.animNames[this.currentAnimIndex];
+        this.actions[nextName].reset().play();
+      },
+      tick: function(time, delta) {
+        if (this.mixer) this.mixer.update(delta / 1000);
+      }
+    });
+  </script>
+</head>
+<body style="margin:0; overflow:hidden;">
+  <a-scene
+    embedded
+    arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false;"
+    vr-mode-ui="enabled: false"
+    gesture-detector
+  >
+    <!-- Asset Model -->
+    <a-assets>
+      <a-asset-item id="modelMorningTown" src="./morning_town.compressed.glb"></a-asset-item>
+    </a-assets>
+
+    <!-- Marker Hiro, bisa diganti dengan marker lain jika perlu -->
+    <a-marker preset="hiro">
+      <a-entity
+        gltf-model="#modelMorningTown"
+        scale="0.25 0.25 0.25"
+        rotation="0 0 0" <!-- langsung menghadap depan -->
+        position="0 0 0"
+        class="clickable"
+        model-gesture
+        gesture-handler="rotationFactor: 6; minScale: 0.05; maxScale: 8;"
+      ></a-entity>
+    </a-marker>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+</body>
+</html>
